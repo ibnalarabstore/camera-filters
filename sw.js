@@ -1,7 +1,10 @@
-const CACHE = 'camera-filters-v1';
+const CACHE = 'camera-filters-v2';
 const ASSETS = [
   './',
   './index.html',
+  './styles.css',
+  './app.js',
+  './capture.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
