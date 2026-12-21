@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="كاميرا بفلاتر">
+<meta name="mobile-web-app-capable" content="yes">
+<title>كاميرا بفلاتر</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root { --ink: #f5f2ef; --ink-2: #a9a3a0; --bg: #0b0b0d; --teal: #73a89a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "SF Arabic", "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
+    overscroll-behavior: none; }
+  body { touch-action: none; user-select: none; -webkit-user-select: none; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+
+  header { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 6px; }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  header h1 span { color: var(--ink-2); font-weight: 400; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 22px; border: 0; background: #1c1c20; color: var(--ink);
+    display: grid; place-items: center; padding: 0; font-family: inherit; font-size: 13px; }
+  .icon-btn:disabled { opacity: .35; }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .icon-btn.hidden { display: none; }
+
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; background: #000; overflow: hidden; }
+  #video, #photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+  #overlay { position: absolute; inset: 0; pointer-events: none; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  #flash.on { animation: flash .22s ease-out; }
+  @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
+
+  #cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; padding: 28px 24px; text-align: center;
+    background: radial-gradient(120% 80% at 50% 0%, #1d1d22 0%, #0b0b0d 70%); }
+  #cover.hidden { display: none; }
+  #cover h2 { font-size: 22px; font-weight: 600; margin: 0; }
+  #cover p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); max-width: 32ch; }
+  #cover p.err { color: #ffb4b8; }
+  .primary { border: 0; border-radius: 999px; background: var(--ink); color: #111; font-size: 16px;
+    font-weight: 600; padding: 14px 26px; min-height: 48px; font-family: inherit; }
+  .primary:active { transform: scale(.98); }
+  .secondary { border: 1px solid #33333a; border-radius: 999px; background: transparent; color: var(--ink);
+    font-size: 15px; padding: 12px 22px; min-height: 46px; font-family: inherit; }
+
+  #filters { flex: 0 0 auto; display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden;
+    padding: 12px 14px 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  #filters::-webkit-scrollbar { display: none; }
+  #filters.empty { visibility: hidden; }
+  .chip { flex: 0 0 auto; width: 62px; border: 0; background: none; padding: 0; color: var(--ink-2);
+    font-family: inherit; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .chip .sw { width: 54px; height: 54px; border-radius: 27px; overflow: hidden; background: #1c1c20;
+    border: 2px solid transparent; position: relative; }
+  .chip .sw i { position: absolute; inset: 0; background-size: cover; background-position: center; display: block; }
+  .chip[aria-pressed="true"] { color: var(--ink); }
+  .chip[aria-pressed="true"] .sw { border-color: var(--teal); }
+  .chip .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62px; }
+
+  #bottom { flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    gap: 8px; padding: 6px 20px 16px; }
+  #shutter { width: 74px; height: 74px; border-radius: 37px; border: 4px solid #fff; background: #fff;
+    padding: 0; justify-self: center; position: relative; }
+  #shutter::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #fff; transition: background .12s; }
+  #shutter:active::after { background: #b9b4b0; }
+  #shutter:disabled { border-color: #55555c; }
+  #shutter:disabled::after { background: #55555c; }
+  #thumb { width: 54px; height: 54px; border-radius: 12px; border: 1px solid #33333a; background: #1c1c20;
+    padding: 0; overflow: hidden; justify-self: start; visibility: hidden; }
+  #thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  #pickBar { display: none; grid-column: 1 / -1; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+  #app.pick #bottom { grid-template-columns: 1fr; }
+  #app.pick #shutter { display: none; }
+  #app.pick #pickBar { display: grid; }
+  #pickBar .thumb { width: 54px; height: 54px; border-radius: 12px; border: 1px solid #33333a; background: #1c1c20;
+    padding: 0; overflow: hidden; visibility: hidden; }
+  #pickBar .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #saveMain { width: 100%; }
+
+  #result { position: fixed; inset: 0; background: #08080a; display: none; flex-direction: column;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); z-index: 20; }
+  #result.open { display: flex; }
+  #result .shot { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; padding: 12px; }
+  #result img { max-width: 100%; max-height: 100%; border-radius: 6px; -webkit-touch-callout: default; }
+  #result .bar { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 8px 18px 18px; }
+  #result .row { display: flex; gap: 10px; }
+  #result .row .primary { flex: 1; }
+  #result .hint { font-size: 12px; color: var(--ink-2); text-align: center; margin: 0; line-height: 1.5; }
+
+  #toast { position: fixed; inset-inline: 0; bottom: calc(104px + env(safe-area-inset-bottom));
+    display: flex; justify-content: center; pointer-events: none; z-index: 30; }
+  #toast div { background: #26262c; color: var(--ink); font-size: 13px; padding: 10px 16px; border-radius: 999px;
+    max-width: 88vw; text-align: center; opacity: 0; transform: translateY(6px); transition: opacity .18s, transform .18s; }
+  #toast div.show { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { #flash.on { animation: none; } #toast div { transition: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>كاميرا <span>بفلاتر</span></h1>
+    <button class="icon-btn" id="flip" type="button" aria-label="بدّل الكاميرا" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 5h-3.5L15 3H9L7.5 5H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h5"></path>
+        <path d="M14 21h6a1 1 0 0 0 1-1v-6"></path><path d="m13 18 4-4 4 4"></path>
+        <circle cx="11.5" cy="12" r="3.2"></circle>
+      </svg>
+    </button>
+  </header>
+
+  <div id="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <img id="photo" alt="الصورة اللي اخترتها">
+    <div id="overlay"></div>
+    <div id="flash"></div>
+    <div id="cover">
+      <h2 id="coverTitle">كاميرا بفلاتر</h2>
+      <p id="coverText">بتفتح الكاميرا، بتختار فلتر، وبتصوّر. الصورة بتنزل عتلفونك.</p>
+      <button class="primary" id="startBtn" type="button">شغّل الكاميرا</button>
+    </div>
+  </div>
+
+  <div id="filters" class="empty" role="group" aria-label="الفلاتر"></div>
+
+  <div id="bottom">
+    <button id="thumb" type="button" aria-label="آخر صورة"><img id="thumbImg" alt=""></button>
+    <button id="shutter" type="button" aria-label="صوّر" disabled></button>
+    <span></span>
+    <div id="pickBar">
+      <button class="thumb" id="thumb2" type="button" aria-label="آخر صورة"><img id="thumbImg2" alt=""></button>
+      <button class="primary" id="saveMain" type="button">احفظ الصورة</button>
+      <button class="icon-btn" id="retake" type="button" aria-label="غيّر الصورة">غيّر</button>
+    </div>
+  </div>
+</div>
+
+<input id="fileInput" type="file" accept="image/*" capture="environment" hidden>
+
+<div id="result" role="dialog" aria-modal="true" aria-label="الصورة">
+  <div class="shot"><img id="shotImg" alt="الصورة بعد الفلتر"></div>
+  <div class="bar">
+    <div class="row">
+      <button class="primary" id="shareBtn" type="button">شارك</button>
+      <button class="secondary" id="saveBtn" type="button">احفظ</button>
+    </div>
+    <button class="secondary" id="openBtn" type="button">افتح الصورة بتبويب جديد</button>
+    <button class="secondary" id="againBtn" type="button">رجّع للكاميرا</button>
+    <p class="hint" id="saveHint">إذا ما نزلت الصورة، اضغط عليها مطولاً واحفظها.</p>
+  </div>
+</div>
+
+<div id="toast"><div id="toastText"></div></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var FILTERS = [
+    { id: 'none',      name: 'عادي',          css: '' },
+    { id: 'bw',        name: 'أبيض وأسود',    css: 'grayscale(1) contrast(1.05)' },
+    { id: 'mono',      name: 'تباين عالي',    css: 'grayscale(1) contrast(1.9) brightness(0.94)' },
+    { id: 'sepia',     name: 'سيبيا',         css: 'sepia(0.85) contrast(1.05) brightness(1.02)' },
+    { id: 'vintage',   name: 'فينتاج',        css: 'sepia(0.45) saturate(1.2) contrast(1.05) brightness(1.03)',
+      overlay: { tint: 'rgba(255,178,102,0.16)', blend: 'soft-light', vignette: 0.4 } },
+    { id: 'film',      name: 'فيلم بارد',     css: 'sepia(0.15) saturate(0.72) contrast(0.84) brightness(1.13) hue-rotate(10deg)',
+      overlay: { tint: 'rgba(190,225,255,0.2)', blend: 'soft-light', vignette: 0.26 } },
+    { id: 'cinema',    name: 'سينمائي',       css: 'contrast(1.28) saturate(0.82) hue-rotate(-12deg) brightness(0.9)',
+      overlay: { tint: 'rgba(0,130,165,0.24)', blend: 'overlay', vignette: 0.46 } },
+    { id: 'vivid',     name: 'زاهي',          css: 'saturate(1.85) contrast(1.22) brightness(1.04)' },
+    { id: 'pastel',    name: 'باستيل',        css: 'saturate(0.72) brightness(1.2) contrast(0.88)',
+      overlay: { tint: 'rgba(255,205,225,0.18)', blend: 'soft-light', vignette: 0 } },
+    { id: 'cross',     name: 'كروس بروسيس',   css: 'contrast(1.35) saturate(1.55) hue-rotate(-22deg) brightness(1.02)',
+      overlay: { tint: 'rgba(0,200,190,0.16)', blend: 'overlay', vignette: 0.2 } },
+    { id: 'bleach',    name: 'بليتش',         css: 'saturate(0.35) contrast(1.75) brightness(1.12)' },
+    { id: 'infra',     name: 'إنفرا ريد',     css: 'hue-rotate(145deg) saturate(2.3) contrast(1.15) brightness(1.05)' },
+    { id: 'neon',      name: 'نيون',          css: 'contrast(1.45) saturate(1.9) hue-rotate(-40deg) brightness(0.92)',
+      overlay: { tint: 'rgba(190,0,255,0.3)', blend: 'overlay', vignette: 0.55 } },
+    { id: 'dream',     name: 'حلم',           css: 'brightness(1.18) saturate(1.25) contrast(0.9)',
+      overlay: { tint: 'rgba(255,225,245,0.24)', blend: 'soft-light', vignette: 0 } },
+    { id: 'matte',     name: 'مات',           css: 'contrast(0.72) saturate(0.85) brightness(1.1)',
+      overlay: { tint: 'rgba(120,120,120,0.2)', blend: 'screen', vignette: 0 } },
+    { id: 'duoblue',   name: 'دوتون أزرق',    css: 'grayscale(1) contrast(1.2)',
+      overlay: { tint: 'rgba(20,90,220,0.55)', blend: 'overlay', vignette: 0.2 } },
+    { id: 'duored',    name: 'دوتون أحمر',    css: 'grayscale(1) contrast(1.2)',
+      overlay: { tint: 'rgba(220,30,60,0.5)', blend: 'overlay', vignette: 0.2 } },
+    { id: 'negative',  name: 'نيغاتيف',       css: 'invert(0.85) hue-rotate(180deg) contrast(1.2) saturate(1.3)' },
+    { id: 'cool',      name: 'بارد',          css: 'hue-rotate(8deg) saturate(0.92) brightness(1.06) contrast(1.12)',
+      overlay: { tint: 'rgba(90,150,255,0.18)', blend: 'soft-light', vignette: 0.16 } },
+    { id: 'fun',       name: 'مرح',           css: 'saturate(2) hue-rotate(26deg) contrast(1.32)',
+      overlay: { tint: 'rgba(255,50,170,0.26)', blend: 'overlay', vignette: 0.3 } }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var appEl = $('app'), video = $('video'), photoEl = $('photo'), overlayEl = $('overlay'), flashEl = $('flash');
+  var cover = $('cover'), coverTitle = $('coverTitle'), coverText = $('coverText'), startBtn = $('startBtn');
+  var flipBtn = $('flip'), shutter = $('shutter'), filtersEl = $('filters');
+  var thumbBtn = $('thumb'), thumbImg = $('thumbImg'), thumb2 = $('thumb2'), thumbImg2 = $('thumbImg2');
+  var saveMain = $('saveMain'), retake = $('retake'), fileInput = $('fileInput');
+  var resultEl = $('result'), shotImg = $('shotImg'), shareBtn = $('shareBtn'), saveBtn = $('saveBtn');
+  var openBtn = $('openBtn'), againBtn = $('againBtn'), saveHint = $('saveHint'), toastText = $('toastText');
+
+  var probe = document.createElement('canvas').getContext('2d');
+  var canvasFilter = !!(probe && 'filter' in probe && (probe.filter = 'blur(1px)', probe.filter !== 'none'));
+
+  var policyAllows = true;
+  try {
+    var fp = document.featurePolicy || document.permissionsPolicy;
+    if (fp && typeof fp.allowsFeature === 'function') policyAllows = fp.allowsFeature('camera');
+  } catch (e) {}
+  var forcedPick = !!window.__forcePick || /[?&]mode=pick/.test(location.search);
+  var canLive = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && policyAllows && !forcedPick;
+  var MODE = canLive ? 'live' : 'pick';
+
+  var state = { stream: null, facing: 'environment', filter: FILTERS[0], busy: false, started: false,
+                lastBlob: null, lastUrl: null, swatchTimer: 0, source: null };
+
+  /* ---------- toast ---------- */
+  var toastTimer = 0;
+  function toast(msg, ms) {
+    toastText.textContent = msg;
+    toastText.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastText.classList.remove('show'); }, ms || 3200);
+  }
+
+  /* ---------- filter chips ---------- */
+  FILTERS.forEach(function (f) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip';
+    b.setAttribute('aria-pressed', f.id === 'none' ? 'true' : 'false');
+    b.dataset.id = f.id;
+    var sw = document.createElement('span'); sw.className = 'sw';
+    var i = document.createElement('i'); i.style.filter = f.css || 'none';
+    sw.appendChild(i);
+    var lbl = document.createElement('span'); lbl.className = 'lbl'; lbl.textContent = f.name;
+    b.appendChild(sw); b.appendChild(lbl);
+    b.addEventListener('click', function () { selectFilter(f.id); });
+    filtersEl.appendChild(b);
+  });
+
+  function selectFilter(id) {
+    var f = FILTERS.filter(function (x) { return x.id === id; })[0];
+    if (!f) return;
+    state.filter = f;
+    var target = MODE === 'live' ? video : photoEl;
+    target.style.filter = f.css || 'none';
+    paintOverlayPreview(f);
+    Array.prototype.forEach.call(filtersEl.children, function (el) {
+      el.setAttribute('aria-pressed', el.dataset.id === id ? 'true' : 'false');
+    });
+  }
+
+  function paintOverlayPreview(f) {
+    var o = f.overlay;
+    if (!o) { overlayEl.style.background = 'none'; overlayEl.style.mixBlendMode = ''; return; }
+    var parts = [];
+    if (o.vignette) parts.push('radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,' + o.vignette + ') 100%)');
+    if (o.tint) parts.push('linear-gradient(' + o.tint + ',' + o.tint + ')');
+    overlayEl.style.background = parts.join(',');
+    overlayEl.style.mixBlendMode = o.blend || 'normal';
+  }
+
+  /* ---------- swatches ---------- */
+  function paintSwatches(dataUrl) {
+    Array.prototype.forEach.call(filtersEl.children, function (el) {
+      var i = el.querySelector('i');
+      if (i) i.style.backgroundImage = 'url(' + dataUrl + ')';
+    });
+  }
+  function swatchFrom(el, w, h) {
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    drawCover(c.getContext('2d'), el, w, h);
+    return c.toDataURL('image/jpeg', 0.6);
+  }
+  function startSwatches() {
+    stopSwatches();
+    var c = document.createElement('canvas'); c.width = 72; c.height = 72;
+    var ctx = c.getContext('2d');
+    state.swatchTimer = setInterval(function () {
+      if (!video.videoWidth || video.paused || document.hidden) return;
+      try { paintSwatches(swatchFrom(video, 72, 72)); } catch (e) {}
+    }, 1200);
+  }
+  function stopSwatches() { if (state.swatchTimer) { clearInterval(state.swatchTimer); state.swatchTimer = 0; } }
+
+  /* ---------- cover ---------- */
+  function showCover(title, text, buttonLabel, isErr) {
+    cover.classList.remove('hidden');
+    coverTitle.textContent = title;
+    coverText.textContent = text;
+    coverText.className = isErr ? 'err' : '';
+    startBtn.textContent = buttonLabel;
+    startBtn.style.display = '';
+  }
+  function hideCover() { cover.classList.add('hidden'); }
+
+  /* ---------- live camera ---------- */
+  function stopStream() {
+    if (state.stream) { state.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); state.stream = null; }
+    video.srcObject = null; video.style.display = 'none';
+    shutter.disabled = true; flipBtn.disabled = true;
+    stopSwatches();
+  }
+
+  function startCamera() {
+    if (!canLive) return;
+    showCover('عم تشتغل الكاميرا…', 'وافق على طلب الكاميرا لما يطلع.', '…');
+    startBtn.style.display = 'none';
+    navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: state.facing }, width: { ideal: 1920 }, height: { ideal: 1440 } }
+    }).then(function (stream) {
+      state.stream = stream; state.started = true;
+      video.srcObject = stream; video.style.display = 'block';
+      var p = video.play(); if (p && p.catch) p.catch(function () {});
+      hideCover(); shutter.disabled = false; flipBtn.disabled = false;
+      filtersEl.classList.remove('empty');
+      startSwatches();
+      try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(function () {}); } catch (e) {}
+      stream.getVideoTracks().forEach(function (t) {
+        t.addEventListener('ended', function () {
+          stopStream();
+          showCover('الكاميرا انقطعت', 'اضغط لتعيد تشغيلها.', 'شغّل الكاميرا');
+        });
+      });
+    }).catch(function (err) {
+      state.started = false; stopStream();
+      var name = (err && err.name) || '';
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        showCover('الكاميرا مسكّرة', 'اضغط على أيقونة القفل جنب عنوان الصفحة، فعّل الكاميرا، وبعدها أعد تحميل الصفحة.', 'جرّب مرة تانية', true);
+      } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        showCover('ما لقيت كاميرا', 'الجهاز ما عرّف كاميرا للمتصفح.', 'جرّب مرة تانية', true);
+      } else if (name === 'NotReadableError' || name === 'AbortError') {
+        showCover('الكاميرا مشغولة', 'تطبيق تاني عم يستعمل الكاميرا. سكّرو وجرّب.', 'جرّب مرة تانية', true);
+      } else {
+        showCover('ما فتحت الكاميرا', 'صار خطأ: ' + (name || 'مجهول') + '. جرّب مرة تانية.', 'جرّب مرة تانية', true);
+      }
+    });
+  }
+
+  /* ---------- pick mode: the phone's own camera app ---------- */
+  function startPick() {
+    appEl.classList.add('pick');
+    flipBtn.classList.add('hidden');
+    shutter.style.display = 'none';
+    showCover('كاميرا بفلاتر', 'صوّر بتطبيق الكاميرا تبع تلفونك، وبعدها اختار فلتر واحفظ الصورة عتلفونك.', 'التقط صورة');
+  }
+
+  fileInput.addEventListener('change', function () {
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      photoEl.src = url;
+      photoEl.style.display = 'block';
+      state.source = photoEl;
+      hideCover();
+      filtersEl.classList.remove('empty');
+      selectFilter(state.filter.id);
+      try { paintSwatches(swatchFrom(photoEl, 72, 72)); } catch (e) {}
+      saveMain.disabled = false;
+    };
+    img.onerror = function () { toast('ما قدرت أفتح الصورة. جرّب صورة تانية.'); };
+    img.src = url;
+  });
+
+  retake.addEventListener('click', function () { fileInput.click(); });
+
+  /* ---------- geometry: what the preview shows is what gets saved ---------- */
+  function coverRect(vw, vh, dw, dh) {
+    var scale = Math.max(dw / vw, dh / vh);
+    var sw = dw / scale, sh = dh / scale;
+    return { sx: (vw - sw) / 2, sy: (vh - sh) / 2, sw: sw, sh: sh };
+  }
+  function drawCover(ctx, src, dw, dh) {
+    var vw = src.videoWidth || src.naturalWidth || src.width;
+    var vh = src.videoHeight || src.naturalHeight || src.height;
+    if (!vw || !vh) return;
+    var r = coverRect(vw, vh, dw, dh);
+    ctx.drawImage(src, r.sx, r.sy, r.sw, r.sh, 0, 0, dw, dh);
+  }
+  function stageBox() {
+    var st = $('stage');
+    return { w: st.clientWidth, h: st.clientHeight };
+  }
+
+  /* ---------- colour matrix fallback (only if canvas 2d filter is missing) ---------- */
+  function mul(a, b) {
+    var out = new Array(20);
+    for (var r = 0; r < 4; r++) for (var c = 0; c < 5; c++) {
+      var v = 0;
+      for (var k = 0; k < 4; k++) v += a[r * 5 + k] * b[k * 5 + c];
+      if (c === 4) v += a[r * 5 + 4];
+      out[r * 5 + c] = v;
+    }
+    return out;
+  }
+  function ident() { return [1,0,0,0,0, 0,1,0,0,0, 0,0,1,0,0, 0,0,0,1,0]; }
+  function saturate(s) {
+    return [0.213+0.787*s, 0.715-0.715*s, 0.072-0.072*s, 0, 0,
+            0.213-0.213*s, 0.715+0.285*s, 0.072-0.072*s, 0, 0,
+            0.213-0.213*s, 0.715-0.715*s, 0.072+0.928*s, 0, 0,
+            0, 0, 0, 1, 0];
+  }
+  function grayscale(a) { return saturate(1 - a); }
+  function sepia(a) {
+    var b = 1 - a;
+    return [0.393*a+0.769*b, 0.769*a+0.686*b, 0.189*a+0.168*b, 0, 0,
+            0.349*a+0.686*b, 0.686*a+0.534*b, 0.168*a+0.131*b, 0, 0,
+            0.272*a+0.534*b, 0.534*a+0.168*b, 0.131*a+0.979*b, 0, 0,
+            0, 0, 0, 1, 0];
+  }
+  function hueRotate(deg) {
+    var rad = deg * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
+    return [0.213+c*0.787-s*0.213, 0.715-c*0.715-s*0.715, 0.072-c*0.072+s*0.928, 0, 0,
+            0.213-c*0.213+s*0.143, 0.715+c*0.285+s*0.140, 0.072-c*0.072-s*0.283, 0, 0,
+            0.213-c*0.213-s*0.787, 0.715-c*0.715+s*0.715, 0.072+c*0.928+s*0.072, 0, 0,
+            0, 0, 0, 1, 0];
+  }
+  function brightness(v) { return [v,0,0,0,0, 0,v,0,0,0, 0,0,v,0,0, 0,0,0,1,0]; }
+  function contrast(v) { var o = (1 - v) * 0.5; return [v,0,0,0,o, 0,v,0,0,o, 0,0,v,0,o, 0,0,0,1,0]; }
+  function invert(v) { var s = 1 - 2 * v; return [s,0,0,0,v, 0,s,0,0,v, 0,0,s,0,v, 0,0,0,1,0]; }
+
+  function cssToMatrix(css) {
+    var m = ident();
+    if (!css) return m;
+    var re = /([a-z-]+)\(([^)]+)\)/g, match;
+    while ((match = re.exec(css))) {
+      var fn = match[1], arg = parseFloat(match[2]), step = null;
+      if (fn === 'grayscale') step = grayscale(arg);
+      else if (fn === 'sepia') step = sepia(arg);
+      else if (fn === 'saturate') step = saturate(arg);
+      else if (fn === 'hue-rotate') step = hueRotate(arg);
+      else if (fn === 'brightness') step = brightness(arg);
+      else if (fn === 'contrast') step = contrast(arg);
+      else if (fn === 'invert') step = invert(arg);
+      if (step) m = mul(step, m);
+    }
+    return m;
+  }
+
+  function applyMatrix(ctx, w, h, m) {
+    var img = ctx.getImageData(0, 0, w, h), d = img.data;
+    for (var i = 0; i < d.length; i += 4) {
+      var r = d[i], g = d[i + 1], b = d[i + 2];
+      d[i]     = m[0] * r + m[1] * g + m[2] * b + m[4] * 255;
+      d[i + 1] = m[5] * r + m[6] * g + m[7] * b + m[9] * 255;
+      d[i + 2] = m[10] * r + m[11] * g + m[12] * b + m[14] * 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function drawOverlayOnCanvas(ctx, w, h, o) {
+    if (!o) return;
+    ctx.save();
+    if (o.tint) {
+      ctx.globalCompositeOperation = o.blend || 'source-over';
+      ctx.fillStyle = o.tint;
+      ctx.fillRect(0, 0, w, h);
+    }
+    if (o.vignette) {
+      ctx.globalCompositeOperation = 'source-over';
+      var g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.22, w / 2, h / 2, Math.max(w, h) * 0.75);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,' + o.vignette + ')');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
+  }
+
+  function renderShot(source) {
+    var box = stageBox();
+    var vw = source.videoWidth || source.naturalWidth, vh = source.videoHeight || source.naturalHeight;
+    if (!vw || !vh || !box.w || !box.h) return null;
+    var r = coverRect(vw, vh, box.w, box.h);
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(r.sw));
+    c.height = Math.max(1, Math.round(r.sh));
+    var ctx = c.getContext('2d');
+    var f = state.filter;
+    if (canvasFilter) {
+      ctx.filter = f.css || 'none';
+      ctx.drawImage(source, r.sx, r.sy, r.sw, r.sh, 0, 0, c.width, c.height);
+      ctx.filter = 'none';
+    } else {
+      ctx.drawImage(source, r.sx, r.sy, r.sw, r.sh, 0, 0, c.width, c.height);
+      if (f.css) applyMatrix(ctx, c.width, c.height, cssToMatrix(f.css));
+    }
+    drawOverlayOnCanvas(ctx, c.width, c.height, f.overlay);
+    return c;
+  }
+
+  function waitForFrame(ms) {
+    return new Promise(function (resolve) {
+      if (video.videoWidth > 0 && video.readyState >= 2) { resolve(true); return; }
+      var done = false;
+      function finish(ok) { if (done) return; done = true; cleanup(); resolve(ok); }
+      function onReady() { if (video.videoWidth > 0) finish(true); }
+      function cleanup() {
+        clearTimeout(timer);
+        video.removeEventListener('loadedmetadata', onReady);
+        video.removeEventListener('canplay', onReady);
+        video.removeEventListener('resize', onReady);
+      }
+      var timer = setTimeout(function () { finish(video.videoWidth > 0); }, ms);
+      video.addEventListener('loadedmetadata', onReady);
+      video.addEventListener('canplay', onReady);
+      video.addEventListener('resize', onReady);
+    });
+  }
+
+  /* ---------- capture ---------- */
+  function finishShot(canvas) {
+    if (!canvas) { state.busy = false; shutter.disabled = !state.started; return; }
+    flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on');
+    canvas.toBlob(function (blob) {
+      if (!blob) { state.busy = false; shutter.disabled = !state.started; return; }
+      if (state.lastUrl) URL.revokeObjectURL(state.lastUrl);
+      state.lastBlob = blob;
+      state.lastUrl = URL.createObjectURL(blob);
+      shotImg.src = state.lastUrl;
+      thumbImg.src = state.lastUrl; thumbImg2.src = state.lastUrl;
+      thumbBtn.style.visibility = 'visible'; thumb2.style.visibility = 'visible';
+      saveHint.textContent = 'إذا ما نزلت الصورة، اضغط عليها مطولاً واحفظها.';
+      resultEl.classList.add('open');
+      state.busy = false;
+      shutter.disabled = !state.started;
+    }, 'image/jpeg', 0.95);
+  }
+
+  function capture() {
+    if (state.busy || MODE !== 'live') return;
+    state.busy = true; shutter.disabled = true;
+    waitForFrame(2500).then(function (ready) {
+      if (!ready) { toast('الكاميرا بعدها عم تجهّز. جرّب بعد ثانية.'); return null; }
+      return new Promise(function (resolve) { requestAnimationFrame(function () { resolve(renderShot(video)); }); });
+    }).then(finishShot).catch(function () {
+      toast('ما زبطت الصورة. جرّب مرة تانية.');
+      state.busy = false; shutter.disabled = !state.started;
+    });
+  }
+
+  function saveFromPick() {
+    if (state.busy || MODE !== 'pick' || !state.source) return;
+    state.busy = true; saveMain.disabled = true;
+    requestAnimationFrame(function () {
+      var canvas = renderShot(photoEl);
+      if (!canvas) { toast('ما قدرت جهّز الصورة.'); state.busy = false; saveMain.disabled = false; return; }
+      canvas.toBlob(function (blob) {
+        if (!blob) { state.busy = false; saveMain.disabled = false; return; }
+        if (state.lastUrl) URL.revokeObjectURL(state.lastUrl);
+        state.lastBlob = blob; state.lastUrl = URL.createObjectURL(blob);
+        shotImg.src = state.lastUrl;
+        thumbImg.src = state.lastUrl; thumbImg2.src = state.lastUrl;
+        thumbBtn.style.visibility = 'visible'; thumb2.style.visibility = 'visible';
+        resultEl.classList.add('open');
+        state.busy = false; saveMain.disabled = false;
+        saveViaDownload(true);
+      }, 'image/jpeg', 0.95);
+    });
+  }
+
+  /* ---------- save & share ---------- */
+  function fileName() {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return 'camera-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.jpg';
+  }
+  function currentFile() { return state.lastBlob ? new File([state.lastBlob], fileName(), { type: 'image/jpeg' }) : null; }
+
+  shareBtn.addEventListener('click', function () {
+    var file = currentFile();
+    if (!file) return;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        saveViaDownload();
+      });
+    } else {
+      saveViaDownload();
+    }
+  });
+
+  saveBtn.addEventListener('click', function () { saveViaDownload(); });
+  openBtn.addEventListener('click', function () {
+    if (!state.lastUrl) return;
+    var w = window.open(state.lastUrl, '_blank');
+    if (!w) { saveHint.textContent = 'المتصفح منع التبويب الجديد. اضغط على الصورة مطولاً واحفظها.'; toast('اضغط على الصورة مطولاً واحفظها'); }
+    else saveHint.textContent = 'بعد ما تفتح الصورة، اضغط عليها مطولاً واختار حفظ بالصور.';
+  });
+
+  function saveViaDownload(fromPick) {
+    if (!state.lastBlob) return;
+    try {
+      var url = URL.createObjectURL(state.lastBlob);
+      var a = document.createElement('a');
+      a.href = url; a.download = fileName();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+      saveHint.textContent = 'إذا ما نزلت، اضغط على الصورة مطولاً واحفظها بالمعرض.';
+      if (!fromPick) toast('الصورة نزلت على تلفونك');
+    } catch (e) {
+      saveHint.textContent = 'اضغط على الصورة مطولاً واحفظها بالمعرض.';
+    }
+  }
+
+  againBtn.addEventListener('click', function () {
+    resultEl.classList.remove('open');
+    if (MODE === 'pick') fileInput.click();
+  });
+  thumbBtn.addEventListener('click', function () { if (state.lastBlob) resultEl.classList.add('open'); });
+  thumb2.addEventListener('click', function () { if (state.lastBlob) resultEl.classList.add('open'); });
+  shutter.addEventListener('click', capture);
+  saveMain.addEventListener('click', saveFromPick);
+  startBtn.addEventListener('click', function () { if (MODE === 'live') startCamera(); else fileInput.click(); });
+  flipBtn.addEventListener('click', function () {
+    state.facing = state.facing === 'environment' ? 'user' : 'environment';
+    stopStream(); startCamera();
+  });
+
+  /* ---------- lifecycle ---------- */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      stopStream();
+      if (state.started && MODE === 'live') showCover('الكاميرا وقفت', 'رجعت للصفحة؟ شغّلها من جديد.', 'شغّل الكاميرا');
+    } else if (state.started && !state.stream && MODE === 'live') {
+      startCamera();
+    }
+  });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+
+  selectFilter('none');
+  if (MODE === 'pick') startPick();
+  else showCover('كاميرا بفلاتر', 'بتفتح الكاميرا، بتختار فلتر، وبتصوّر. الصورة بتنزل عتلفونك.', 'شغّل الكاميرا');
+
+  /* ---------- self test (?selftest=1) ---------- */
+  if (/[?&]selftest=1/.test(location.search)) {
+    var out = document.createElement('pre');
+    out.id = 'selfout';
+    out.style.cssText = 'position:fixed;inset:0;z-index:99;background:#fff;color:#000;font:11px/1.4 monospace;padding:8px;margin:0;overflow:auto;white-space:pre-wrap;direction:ltr';
+    document.body.appendChild(out);
+    var log = [];
+    function say(s) { log.push(s); out.textContent = log.join('\n'); }
+    say('MODE=' + MODE + ' canLive=' + canLive + ' policy=' + policyAllows + ' canvasFilter=' + canvasFilter);
+
+    function runAll(src, label) {
+      var chain = Promise.resolve();
+      FILTERS.forEach(function (f) {
+        chain = chain.then(function () { selectFilter(f.id); return new Promise(function (r) { setTimeout(r, 220); }); })
+          .then(function () {
+            var c = renderShot(src);
+            if (!c) { say(f.id + ': NO CANVAS'); return; }
+            var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            var n = 0, sr = 0, sg = 0, sb = 0;
+            for (var i = 0; i < d.length; i += 4 * 97) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; n++; }
+            say(f.id + ' | ' + c.width + 'x' + c.height + ' | ' + (sr / n).toFixed(0) + ',' + (sg / n).toFixed(0) + ',' + (sb / n).toFixed(0));
+            var mini = document.createElement('canvas');
+            mini.width = 84; mini.height = Math.round(84 * c.height / c.width);
+            mini.getContext('2d').drawImage(c, 0, 0, mini.width, mini.height);
+            mini.style.cssText = 'display:inline-block;margin:2px;border:1px solid #999';
+            out.appendChild(mini);
+          });
+      });
+      return chain.then(function () { selectFilter('none'); say(label + ' DONE'); document.title = 'SELFTEST-DONE'; });
+    }
+
+    if (MODE === 'live') {
+      startCamera();
+      waitForFrame(6000).then(function () {
+        say('video ' + video.videoWidth + 'x' + video.videoHeight + ' ready=' + video.readyState + ' stage=' + JSON.stringify(stageBox()));
+        return runAll(video, 'live');
+      });
+    } else {
+      // pick mode: feed the file input a generated test pattern
+      var tc = document.createElement('canvas');
+      tc.width = 1200; tc.height = 1600;
+      var tx = tc.getContext('2d');
+      var grad = tx.createLinearGradient(0, 0, 1200, 1600);
+      grad.addColorStop(0, '#1b3b6f'); grad.addColorStop(0.5, '#e8a33d'); grad.addColorStop(1, '#7a1f3d');
+      tx.fillStyle = grad; tx.fillRect(0, 0, 1200, 1600);
+      tx.fillStyle = '#f2e9dc';
+      tx.beginPath(); tx.arc(600, 620, 240, 0, Math.PI * 2); tx.fill();
+      tx.fillStyle = '#2b2118';
+      tx.fillRect(430, 720, 340, 60);
+      tx.font = '90px sans-serif'; tx.fillStyle = '#fff';
+      tx.fillText('TEST', 440, 1250);
+      tc.toBlob(function (blob) {
+        var f = new File([blob], 'test.jpg', { type: 'image/jpeg' });
+        try {
+          var dt = new DataTransfer(); dt.items.add(f); fileInput.files = dt.files;
+          fileInput.dispatchEvent(new Event('change'));
+        } catch (e) { say('could not set file input: ' + e); }
+        setTimeout(function () {
+          say('photo ' + photoEl.naturalWidth + 'x' + photoEl.naturalHeight + ' stage=' + JSON.stringify(stageBox()));
+          runAll(photoEl, 'pick');
+        }, 1200);
+      }, 'image/jpeg', 0.9);
+    }
+  }
+})();
+</script>
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
