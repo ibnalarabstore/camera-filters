@@ -1,10 +1,14 @@
-const CACHE = 'camera-filters-v2';
+const CACHE = 'camera-filters-v3';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './capture.js',
+  './editor.html',
+  './editor.css',
+  './editor.js',
+  './editor-tools.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -30,7 +34,16 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    if (/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+      event.respondWith(caches.match(request).then((hit) => hit || fetch(request).then((r) => {
+        const copy = r.clone();
+        caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+        return r;
+      }).catch(() => new Response('', { status: 504 }))));
+    }
+    return;
+  }
   event.respondWith(
     caches.match(request, { ignoreSearch: true }).then((hit) => {
       if (hit) return hit;

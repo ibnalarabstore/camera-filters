@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="كاميرا برو">
+<title>تعديل الصورة</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Tajawal:wght@400;700&family=Amiri:wght@400;700&family=Lalezar&family=Noto+Kufi+Arabic:wght@400;700&family=Poppins:wght@400;700&family=Playfair+Display:wght@400;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<div id="ed">
+  <header id="edHead">
+    <button class="ibtn" id="backBtn" type="button" aria-label="رجوع">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+    <div class="titles"><b>تعديل الصورة</b><small id="dimLbl">—</small></div>
+    <button class="ibtn" id="undoBtn" type="button" aria-label="تراجع" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-3"/></svg>
+    </button>
+    <button class="ibtn" id="redoBtn" type="button" aria-label="إعادة" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9h-9a6 6 0 0 0 0 12h3"/></svg>
+    </button>
+    <button class="save" id="saveBtn" type="button">حفظ</button>
+  </header>
+
+  <div id="stage">
+    <div id="canvasWrap">
+      <canvas id="cv"></canvas>
+      <div id="handles"></div>
+    </div>
+    <div id="busy" hidden><div><span class="spin"></span><em id="busyTxt">عم نشتغل…</em></div></div>
+  </div>
+
+  <nav id="tools" aria-label="أدوات"></nav>
+
+  <section id="panel" class="collapsed" aria-live="polite">
+    <div id="panelHead"><b id="panelTitle">تعديل</b><button class="mini" id="panelClose" type="button">سكّر</button></div>
+    <div id="panelBody"></div>
+  </section>
+</div>
+
+<div id="exportDlg" role="dialog" aria-modal="true" aria-label="حفظ الصورة">
+  <div class="card">
+    <h3>حفظ الصورة</h3>
+    <p class="note" id="expDims">—</p>
+    <div class="seg" id="fmtSeg">
+      <button data-fmt="image/jpeg" class="on" type="button">JPG</button>
+      <button data-fmt="image/png" type="button">PNG</button>
+    </div>
+    <label class="row" id="qRow"><span>الجودة</span><input id="qRange" type="range" min="60" max="100" step="1" value="92"><output id="qOut">92</output></label>
+    <div class="dlg-btns">
+      <button class="primary" id="dlBtn" type="button">نزّل</button>
+      <button class="secondary" id="shBtn" type="button">شارك</button>
+      <button class="ghost" id="cancelExp" type="button">سكّر</button>
+    </div>
+    <img id="expPreview" alt="معاينة" hidden>
+  </div>
+</div>
+
+<div id="toast"><div id="toastText"></div></div>
+<input id="bgFile" type="file" accept="image/*" hidden>
+<input id="stkFile" type="file" accept="image/*" hidden>
+
+<script src="editor.js"></script>
+<script src="editor-tools.js"></script>
+</body>
+</html>

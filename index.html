@@ -37,7 +37,6 @@
   <div id="stage">
     <video id="video" playsinline muted autoplay></video>
     <img id="photo" alt="الصورة اللي اخترتها">
-    <div id="grain"></div>
     <div id="overlay"></div>
     <div id="flash"></div>
     <div id="zoomPill" aria-live="polite"><span id="zoomVal">×1.0</span><em id="zoomKind">بصري</em></div>
@@ -98,17 +97,12 @@
     <p class="note">حدّة حقيقية (unsharp mask) وتوسيع مستويات من الصورة نفسها.</p>
   </details>
 
-  <details>
-    <summary>تأثيرات <span class="badge warn">محاكاة</span></summary>
-    <div class="ctl"><label for="rIso">ISO</label><input id="rIso" type="range" min="100" max="6400" step="100" value="100"><output id="oIso">100</output></div>
-    <div class="ctl"><label for="rShutter">سرعة الغالق</label><input id="rShutter" type="range" min="0" max="100" step="1" value="0"><output id="oShutter">1/125</output></div>
-    <p class="note warn-text">هاي تأثيرات مش إعدادات حقيقية للحساس. المتصفح ما بيسمح بالتحكم بـISO أو زمن التعريض. الحبيبات والغباشة بينضافوا عالصورة.</p>
-  </details>
 </section>
 
 <div id="result" role="dialog" aria-modal="true" aria-label="الصورة">
   <div class="shot"><img id="shotImg" alt="الصورة بعد المعالجة"></div>
   <div class="bar">
+    <button class="primary wide" id="editBtn" type="button">تعديل الصورة</button>
     <div class="row">
       <button class="primary" id="shareBtn" type="button">شارك</button>
       <button class="secondary" id="saveBtn" type="button">احفظ</button>

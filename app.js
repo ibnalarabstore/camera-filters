@@ -26,7 +26,7 @@
   ];
 
   var $ = function (id) { return document.getElementById(id); };
-  var appEl = $('app'), video = $('video'), photoEl = $('photo'), grainEl = $('grain'), overlayEl = $('overlay');
+  var appEl = $('app'), video = $('video'), photoEl = $('photo'), overlayEl = $('overlay');
   var flashEl = $('flash'), cover = $('cover'), coverTitle = $('coverTitle'), coverText = $('coverText'), startBtn = $('startBtn');
   var flipBtn = $('flip'), adjustBtn = $('adjustBtn'), proBtn = $('proBtn'), shutter = $('shutter');
   var filtersEl = $('filters'), thumbBtn = $('thumb'), thumbImg = $('thumbImg');
@@ -46,7 +46,7 @@
   var canLive = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && policyAllows && !forcedPick;
   var MODE = canLive ? 'live' : 'pick';
 
-  var ADJ = { zoom: 1, ev: 0, bright: 0, contrast: 0, sat: 0, temp: 0, tint: 0, sharp: 0, enhance: 0, iso: 100, shutter: 0 };
+  var ADJ = { zoom: 1, ev: 0, bright: 0, contrast: 0, sat: 0, temp: 0, tint: 0, sharp: 0, enhance: 0 };
   var state = { stream: null, facing: 'environment', filter: FILTERS[0], busy: false, started: false,
                 lastBlob: null, lastUrl: null, swatchTimer: 0, nativeMax: 1, nativeApplied: 1, source: null, enh: null };
 
@@ -115,27 +115,6 @@
     } catch (e) { return null; }
   }
 
-  /* ---------------- grain tile ---------------- */
-  function makeGrain() {
-    var c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
-    var x = c.getContext('2d');
-    var img = x.createImageData(128, 128);
-    for (var i = 0; i < img.data.length; i += 4) {
-      var v = 128 + (Math.random() - 0.5) * 190;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-      img.data[i + 3] = 255;
-    }
-    x.putImageData(img, 0, 0);
-    grainEl.style.backgroundImage = 'url(' + c.toDataURL() + ')';
-    grainEl.style.backgroundSize = '128px 128px';
-  }
-
-  function grainOpacity() {
-    if (ADJ.iso <= 200) return 0;
-    return Math.min(0.55, ((ADJ.iso - 200) / 6200) * 0.55);
-  }
-
   /* ---------------- zoom ---------------- */
   function digitalZoom() {
     var nat = Math.min(ADJ.zoom, state.nativeMax || 1);
@@ -169,10 +148,9 @@
     fmB.setAttribute('values', m);
 
     var parts = [];
-    if (ADJ.sharp > 0 || ADJ.shutter > 0) {
+    if (ADJ.sharp > 0) {
       var a = (ADJ.sharp / 100) * 0.85;
       fconv.setAttribute('kernelMatrix', [0, -a, 0, -a, 1 + 4 * a, -a, 0, -a, 0].map(function (n) { return (Math.round(n * 1000) / 1000); }).join(' '));
-      fblur.setAttribute('stdDeviation', String(0.2 + (ADJ.shutter / 100) * 4.2));
       parts.push('url(#proFull)');
     } else {
       parts.push('url(#proColor)');
@@ -190,7 +168,6 @@
       overlayEl.style.mixBlendMode = o.blend || 'normal';
     }
 
-    grainEl.style.opacity = String(grainOpacity());
     var dz = digitalZoom();
     target.style.transform = dz > 1.001 ? 'scale(' + dz + ')' : 'none';
 
@@ -394,16 +371,9 @@
   bind('rTint', 'oTint', function (v) { return String(Math.round(v)); }, 'tint');
   bind('rSharp', 'oSharp', function (v) { return String(Math.round(v)); }, 'sharp');
   bind('rEnhance', 'oEnhance', function (v) { return String(Math.round(v)); }, 'enhance');
-  bind('rIso', 'oIso', function (v) { return String(Math.round(v)); }, 'iso');
-  bind('rShutter', 'oShutter', function (v) {
-    if (v < 1) return '1/500';
-    if (v < 35) return '1/' + Math.round(500 - v * 12);
-    if (v < 70) return '1/' + Math.round(80 - (v - 35));
-    return (v / 100).toFixed(1) + 's';
-  }, 'shutter');
 
   $('resetBtn').addEventListener('click', function () {
-    var defaults = { zoom: 1, ev: 0, bright: 0, contrast: 0, sat: 0, temp: 0, tint: 0, sharp: 0, enhance: 0, iso: 100, shutter: 0 };
+    var defaults = { zoom: 1, ev: 0, bright: 0, contrast: 0, sat: 0, temp: 0, tint: 0, sharp: 0, enhance: 0 };
     Object.keys(defaults).forEach(function (k) { ADJ[k] = defaults[k]; });
     $('rZoom').value = '1'; $('oZoom').textContent = '×1.0';
     $('rEv').value = '0'; $('oEv').textContent = '0.0 EV';
@@ -414,8 +384,6 @@
     $('rTint').value = '0'; $('oTint').textContent = '0';
     $('rSharp').value = '0'; $('oSharp').textContent = '0';
     $('rEnhance').value = '0'; $('oEnhance').textContent = '0';
-    $('rIso').value = '100'; $('oIso').textContent = '100';
-    $('rShutter').value = '0'; $('oShutter').textContent = '1/500';
     selectFilter('none');
     toast('رجع الضبط لعادي');
   });
@@ -461,7 +429,6 @@
   shutter.addEventListener('click', function () { if (window.Cam && window.Cam.capture) window.Cam.capture(); });
   thumbBtn.addEventListener('click', function () { if (state.lastBlob) $('result').classList.add('open'); });
 
-  makeGrain();
   selectFilter('none');
   if (MODE === 'pick') startPick();
   else showCover('كاميرا برو', 'كاميرا بعشرين فلتر، وتكبير لـ20×، وضبط كامل. الصورة بتنحفظ بحجمها الأصلي.', 'شغّل الكاميرا');

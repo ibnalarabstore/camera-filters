@@ -117,3 +117,5 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
   max-width: 88vw; text-align: center; opacity: 0; transform: translateY(6px); transition: opacity .18s, transform .18s; }
 #toast div.show { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { #flash.on { animation: none; } #toast div, #sheet { transition: none; } }
+
+#result .wide{width:100%;margin-bottom:8px;padding:13px}

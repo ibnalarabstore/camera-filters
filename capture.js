@@ -24,7 +24,7 @@
     return c;
   }
 
-  /* the whole render: crop (zoom) -> shutter blur -> colour matrix + sharpen + grain -> creative filter */
+  /* the whole render: crop (zoom) -> colour matrix + sharpen -> creative filter */
   function renderShot(src) {
     var box = stageBox();
     var vw = src.videoWidth || src.naturalWidth || src.width;
@@ -42,16 +42,9 @@
     var ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(src, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
-    if (ADJ.shutter > 0) {
-      var b = blurCopy(canvas, 0.4 + (ADJ.shutter / 100) * 6.5);
-      canvas = b;
-      ctx = canvas.getContext('2d', { willReadFrequently: true });
-    }
-
     var enh = Cam.sampleEnhance(src);
     var m = Cam.adjMatrix(enh);
     var sharpAmt = (ADJ.sharp / 100) * 1.5;
-    var grain = ADJ.iso > 200 ? ((ADJ.iso - 200) / 6200) * 78 : 0;
 
     var w = canvas.width, h = canvas.height;
     var img = ctx.getImageData(0, 0, w, h);
@@ -73,10 +66,6 @@
       var nr = m[0] * rr + m[1] * gg + m[2] * bb + m[4] * 255;
       var ng = m[5] * rr + m[6] * gg + m[7] * bb + m[9] * 255;
       var nb = m[10] * rr + m[11] * gg + m[12] * bb + m[14] * 255;
-      if (grain) {
-        var n = (Math.random() - 0.5) * grain;
-        nr += n; ng += n; nb += n;
-      }
       d[i] = nr; d[i + 1] = ng; d[i + 2] = nb;
     }
     ctx.putImageData(img, 0, 0);
@@ -283,6 +272,29 @@
     if (Cam.MODE === 'pick') Cam.fileInput.click();
   });
 
+  document.getElementById('editBtn').addEventListener('click', function () {
+    if (!state.lastBlob) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      function go() { location.href = 'editor.html'; }
+      try {
+        var req = indexedDB.open('campro', 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore('kv'); };
+        req.onsuccess = function () {
+          var db = req.result;
+          try {
+            var tx = db.transaction('kv', 'readwrite');
+            tx.objectStore('kv').put({ data: fr.result, t: Date.now() }, 'lastshot');
+            tx.oncomplete = go; tx.onerror = go;
+          } catch (e) { go(); }
+        };
+        req.onerror = go;
+      } catch (e) { go(); }
+    };
+    fr.onerror = function () { location.href = 'editor.html'; };
+    fr.readAsDataURL(state.lastBlob);
+  });
+
   window.Cam.capture = capture;
   window.Cam.renderShot = renderShot;
 
@@ -330,7 +342,7 @@
 
     function reset() {
       Object.keys(ADJ).forEach(function (k) {
-        ADJ[k] = { zoom: 1, ev: 0, bright: 0, contrast: 0, sat: 0, temp: 0, tint: 0, sharp: 0, enhance: 0, iso: 100, shutter: 0 }[k];
+        ADJ[k] = { zoom: 1, ev: 0, bright: 0, contrast: 0, sat: 0, temp: 0, tint: 0, sharp: 0, enhance: 0 }[k];
       });
       Cam.selectFilter('none');
     }
@@ -367,15 +379,6 @@
                 reset(); ADJ.temp = -100; run('temp-100', src, function () {
                   reset(); ADJ.ev = 1; run('ev+1', src, function () {
                     reset(); ADJ.enhance = 100; run('enhance100', src, function () {
-                      reset(); ADJ.iso = 6400;
-                      var a = stats(renderShot(src));
-                      var b = stats(renderShot(src));
-                      say('iso6400 two shots: rgb ' + a.r + ',' + a.g + ',' + a.b + ' vs ' + b.r + ',' + b.g + ',' + b.b + ' (different means grain is live)');
-                      reset(); ADJ.iso = 100;
-                      var c1 = stats(renderShot(src));
-                      var c2 = stats(renderShot(src));
-                      say('iso100 two shots: ' + c1.r + ',' + c1.g + ',' + c1.b + ' vs ' + c2.r + ',' + c2.g + ',' + c2.b + ' (identical means no grain)');
-                      reset(); ADJ.shutter = 100; run('shutter100', src, function () {
                         reset();
                         var names = [];
                         Cam.FILTERS.forEach(function (f) {
@@ -387,7 +390,6 @@
                         reset();
                         say('DONE');
                         document.title = 'SELFTEST-DONE';
-                      });
                     });
                   });
                 });
